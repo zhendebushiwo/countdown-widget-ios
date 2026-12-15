@@ -2,10 +2,11 @@ import SwiftUI
 import UIKit
 
 struct ContentView: View {
-    @State private var title: String = "发工资"
-    @State private var emoji: String = "💰"
-    @State private var dateText: String = "2027-01-01"
-    @State private var style: CountdownStyle = .glass
+    @State private var title: String = "省考倒计时"
+    @State private var emoji: String = "📝"
+    @State private var dateText: String = "2027-03-20"
+    @State private var style: CountdownStyle = .white
+    @State private var copied: Bool = false
 
     private var previewTarget: Date {
         CountdownParser.date(from: dateText) ?? CountdownParser.defaultTarget()
@@ -21,10 +22,12 @@ struct ContentView: View {
             .ignoresSafeArea()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 20) {
                     header
+                    notice
                     preview
                     settings
+                    copyButton
                     steps
                 }
                 .padding(20)
@@ -45,16 +48,36 @@ struct ContentView: View {
                 .font(.system(size: 28, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
 
-            Text("先在这里调到满意，再去桌面加小组件")
+            Text("只数天数，不数秒")
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundStyle(.white.opacity(0.55))
         }
     }
 
+    private var notice: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "info.circle.fill")
+                .font(.system(size: 14))
+                .foregroundStyle(Color(red: 0.98, green: 0.78, blue: 0.32))
+                .padding(.top, 1)
+
+            Text("这一页只是预览。侧载安装的 App 和桌面小组件之间不能互通数据，所以真正生效的设置在桌面：长按小组件 →「编辑小组件」里填标题和日期。")
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(0.72))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color(red: 0.98, green: 0.78, blue: 0.32).opacity(0.10))
+        )
+    }
+
     // MARK: - 实时预览
 
     private var preview: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.periodic(from: .now, by: 60)) { context in
             CountdownFace(
                 title: title,
                 emoji: emoji,
@@ -67,7 +90,7 @@ struct ContentView: View {
             .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 32, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                    .strokeBorder(style.isLight ? Color.black.opacity(0.06) : Color.white.opacity(0.12), lineWidth: 1)
             )
             .shadow(color: Color.black.opacity(0.45), radius: 22, x: 0, y: 12)
             .frame(maxWidth: .infinity)
@@ -79,16 +102,16 @@ struct ContentView: View {
     private var settings: some View {
         VStack(spacing: 14) {
             field(label: "标题") {
-                TextField("例如：发工资", text: $title)
+                TextField("例如：省考倒计时", text: $title)
             }
 
             field(label: "目标日期") {
-                TextField("例如：2027-01-01 或 1-1", text: $dateText)
+                TextField("例如：2027-03-20 或 3-20", text: $dateText)
                     .keyboardType(.numbersAndPunctuation)
             }
 
             field(label: "表情") {
-                TextField("例如：💰", text: $emoji)
+                TextField("例如：📝", text: $emoji)
             }
 
             VStack(alignment: .leading, spacing: 10) {
@@ -96,20 +119,26 @@ struct ContentView: View {
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.45))
 
-                HStack(spacing: 10) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                     ForEach(CountdownStyle.allCases) { item in
                         Button {
                             style = item
                         } label: {
                             Text(item.label)
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(style == item ? Color.white.opacity(0.18) : Color.white.opacity(0.05))
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(style == item ? Color.white.opacity(0.20) : Color.white.opacity(0.05))
                                 )
-                                .foregroundStyle(style == item ? .white : .white.opacity(0.55))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .strokeBorder(style == item ? Color.white.opacity(0.35) : Color.clear, lineWidth: 1)
+                                )
+                                .foregroundStyle(style == item ? Color.white : Color.white.opacity(0.55))
                         }
                         .buttonStyle(.plain)
                     }
@@ -136,6 +165,33 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - 复制配置
+
+    private var copyButton: some View {
+        Button {
+            UIPasteboard.general.string = "\(title)|\(dateText)"
+            copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                copied = false
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
+                    .font(.system(size: 14, weight: .semibold))
+                Text(copied ? "已复制，去小组件编辑里粘贴" : "复制标题和日期，省得手打")
+                    .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.white.opacity(0.10))
+            )
+            .foregroundStyle(.white.opacity(0.9))
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: - 使用步骤
 
     private var steps: some View {
@@ -144,7 +200,7 @@ struct ContentView: View {
                 .font(.system(size: 13, weight: .bold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.75))
 
-            ForEach(Array(steps_list.enumerated()), id: \.offset) { index, text in
+            ForEach(Array(stepsList.enumerated()), id: \.offset) { index, text in
                 HStack(alignment: .top, spacing: 10) {
                     Text("\(index + 1)")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -167,12 +223,12 @@ struct ContentView: View {
         )
     }
 
-    private var steps_list: [String] {
+    private var stepsList: [String] {
         [
             "回到桌面，长按空白处，点左上角「+」",
             "搜索「倒计时」，选小号或中号，点「添加小组件」",
             "长按刚添加的小组件，选「编辑小组件」",
-            "把标题、目标日期、表情填成你自己的，样式选一个",
+            "标题填「省考倒计时」，日期填你想倒数的日子，样式挑一个",
             "点桌面空白处，设置立即生效"
         ]
     }

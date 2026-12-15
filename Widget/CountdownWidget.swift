@@ -39,10 +39,10 @@ struct CountdownProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> CountdownEntry {
         CountdownEntry(
             date: Date(),
-            title: "发工资",
-            emoji: "💰",
-            target: Calendar.current.date(byAdding: .day, value: 12, to: Date()) ?? Date(),
-            style: .glass
+            title: "省考倒计时",
+            emoji: "📝",
+            target: CountdownParser.defaultTarget(),
+            style: .white
         )
     }
 
@@ -77,10 +77,10 @@ struct CountdownProvider: AppIntentTimelineProvider {
 
         return CountdownEntry(
             date: now,
-            title: (configuration.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-            emoji: (configuration.emoji ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+            title: (configuration.title ?? "省考倒计时").trimmingCharacters(in: .whitespacesAndNewlines),
+            emoji: (configuration.emoji ?? "📝").trimmingCharacters(in: .whitespacesAndNewlines),
             target: target,
-            style: configuration.style ?? .glass
+            style: configuration.style ?? .white
         )
     }
 }
@@ -111,21 +111,19 @@ struct CountdownWidgetView: View {
     }
 
     private var lockscreen: some View {
-        let remaining = CountdownMath.remaining(target: entry.target, now: entry.date)
+        let daysLeft = CountdownMath.days(from: entry.date, to: entry.target)
         return VStack(alignment: .leading, spacing: 1) {
-            Text("\(entry.emoji.isEmpty ? "⏳" : entry.emoji) \(entry.title.isEmpty ? "倒计时" : entry.title)")
+            Text("\(entry.emoji.isEmpty ? "📅" : entry.emoji) \(entry.title.isEmpty ? "倒计时" : entry.title)")
                 .font(.caption2)
                 .lineLimit(1)
                 .widgetAccentable()
 
-            if remaining.isPast {
-                Text("已到期").font(.system(.headline, design: .rounded))
-            } else if remaining.days > 0 {
-                Text("\(remaining.days) 天").font(.system(.title2, design: .rounded)).bold()
+            if daysLeft > 0 {
+                Text("\(daysLeft) 天").font(.system(.title2, design: .rounded)).bold()
+            } else if daysLeft == 0 {
+                Text("就是今天").font(.system(.headline, design: .rounded)).bold()
             } else {
-                Text("\(remaining.hours) 小时 \(remaining.minutes) 分")
-                    .font(.system(.title3, design: .rounded))
-                    .bold()
+                Text("已结束").font(.system(.headline, design: .rounded)).bold()
             }
 
             Text(CountdownMath.targetText(entry.target))
@@ -149,7 +147,7 @@ struct CountdownWidget: Widget {
             CountdownWidgetView(entry: entry)
         }
         .configurationDisplayName("自定义倒计时")
-        .description("想数到哪天就数到哪天：填标题、日期、表情，样式四种可选。")
+        .description("只显示还剩多少天：标题、日期、表情自己填，八种样式可选。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }

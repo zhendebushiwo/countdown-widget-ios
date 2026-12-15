@@ -4,10 +4,14 @@ import AppIntents
 
 /// 小组件外观样式
 enum CountdownStyle: String, AppEnum, CaseIterable, Identifiable {
+    case white
+    case paper
+    case mist
+    case mono
+    case ink
     case glass
     case deep
     case warm
-    case mono
 
     var id: String { rawValue }
 
@@ -17,41 +21,68 @@ enum CountdownStyle: String, AppEnum, CaseIterable, Identifiable {
 
     static var caseDisplayRepresentations: [CountdownStyle: DisplayRepresentation] {
         [
+            .white: DisplayRepresentation(title: "简约白"),
+            .paper: DisplayRepresentation(title: "米白纸感"),
+            .mist: DisplayRepresentation(title: "浅灰"),
+            .mono: DisplayRepresentation(title: "纯黑"),
+            .ink: DisplayRepresentation(title: "墨绿"),
             .glass: DisplayRepresentation(title: "玻璃紫"),
             .deep: DisplayRepresentation(title: "夜蓝"),
-            .warm: DisplayRepresentation(title: "暖橙"),
-            .mono: DisplayRepresentation(title: "纯黑")
+            .warm: DisplayRepresentation(title: "暖橙")
         ]
     }
 
     var label: String {
         switch self {
+        case .white: return "简约白"
+        case .paper: return "米白"
+        case .mist: return "浅灰"
+        case .mono: return "纯黑"
+        case .ink: return "墨绿"
         case .glass: return "玻璃紫"
         case .deep: return "夜蓝"
         case .warm: return "暖橙"
-        case .mono: return "纯黑"
+        }
+    }
+
+    var isLight: Bool {
+        switch self {
+        case .white, .paper, .mist: return true
+        default: return false
         }
     }
 
     var colors: [Color] {
         switch self {
-        case .glass:
-            return [Color(red: 0.29, green: 0.32, blue: 0.88),
-                    Color(red: 0.58, green: 0.33, blue: 0.92)]
-        case .deep:
-            return [Color(red: 0.05, green: 0.13, blue: 0.35),
-                    Color(red: 0.07, green: 0.36, blue: 0.62)]
-        case .warm:
-            return [Color(red: 0.95, green: 0.45, blue: 0.22),
-                    Color(red: 0.86, green: 0.24, blue: 0.42)]
+        case .white:
+            return [Color.white, Color(red: 0.95, green: 0.95, blue: 0.97)]
+        case .paper:
+            return [Color(red: 0.99, green: 0.97, blue: 0.93), Color(red: 0.94, green: 0.90, blue: 0.84)]
+        case .mist:
+            return [Color(red: 0.95, green: 0.96, blue: 0.98), Color(red: 0.86, green: 0.89, blue: 0.93)]
         case .mono:
-            return [Color(red: 0.11, green: 0.11, blue: 0.12),
-                    Color(red: 0.19, green: 0.19, blue: 0.21)]
+            return [Color(red: 0.09, green: 0.09, blue: 0.10), Color(red: 0.18, green: 0.18, blue: 0.20)]
+        case .ink:
+            return [Color(red: 0.05, green: 0.18, blue: 0.16), Color(red: 0.08, green: 0.31, blue: 0.25)]
+        case .glass:
+            return [Color(red: 0.29, green: 0.32, blue: 0.88), Color(red: 0.58, green: 0.33, blue: 0.92)]
+        case .deep:
+            return [Color(red: 0.05, green: 0.13, blue: 0.35), Color(red: 0.07, green: 0.36, blue: 0.62)]
+        case .warm:
+            return [Color(red: 0.95, green: 0.45, blue: 0.22), Color(red: 0.86, green: 0.24, blue: 0.42)]
         }
+    }
+
+    var primaryText: Color {
+        isLight ? Color(red: 0.07, green: 0.08, blue: 0.10) : Color.white
+    }
+
+    var secondaryText: Color {
+        isLight ? Color(red: 0.07, green: 0.08, blue: 0.10).opacity(0.50) : Color.white.opacity(0.75)
     }
 }
 
-/// 目标日期解析：支持 2027-01-01、2027/1/1、1-1、12月31日 等写法
+/// 目标日期解析：支持 2027-03-20、2027/1/1、3-20、12月31日 等写法
 enum CountdownParser {
     private static let formats = [
         "yyyy-MM-dd HH:mm",
@@ -83,7 +114,6 @@ enum CountdownParser {
                 return parsed
             }
 
-            // 没有年份：按今年推断，若已过则算明年
             let calendar = Calendar.current
             var components = calendar.dateComponents([.month, .day, .hour, .minute], from: parsed)
             components.year = calendar.component(.year, from: now)
@@ -97,40 +127,27 @@ enum CountdownParser {
         return nil
     }
 
-    /// 未填写日期时的默认目标：下一个元旦
+    /// 未填写日期时的默认目标：2027 年云南省考笔试参考日（预估，公告发布后自行修改）
     static func defaultTarget(now: Date = Date()) -> Date {
         let calendar = Calendar.current
         var components = DateComponents()
-        components.year = calendar.component(.year, from: now) + 1
-        components.month = 1
-        components.day = 1
-        components.hour = 0
-        components.minute = 0
-        return calendar.date(from: components) ?? now.addingTimeInterval(86400 * 30)
+        components.year = 2027
+        components.month = 3
+        components.day = 20
+        if let candidate = calendar.date(from: components), candidate > now {
+            return candidate
+        }
+        return date(from: "2028-03-18", now: now) ?? now.addingTimeInterval(86400 * 90)
     }
 }
 
-struct CountdownRemaining {
-    let isPast: Bool
-    let days: Int
-    let hours: Int
-    let minutes: Int
-    let seconds: Int
-}
-
 enum CountdownMath {
-    static func remaining(target: Date, now: Date) -> CountdownRemaining {
-        let total = Int(target.timeIntervalSince(now).rounded(.down))
-        if total <= 0 {
-            return CountdownRemaining(isPast: true, days: 0, hours: 0, minutes: 0, seconds: 0)
-        }
-        return CountdownRemaining(
-            isPast: false,
-            days: total / 86400,
-            hours: (total % 86400) / 3600,
-            minutes: (total % 3600) / 60,
-            seconds: total % 60
-        )
+    /// 自然日相差天数：今天就是目标日则返回 0
+    static func days(from now: Date, to target: Date) -> Int {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: now)
+        let end = calendar.startOfDay(for: target)
+        return calendar.dateComponents([.day], from: start, to: end).day ?? 0
     }
 
     static func targetText(_ date: Date) -> String {
