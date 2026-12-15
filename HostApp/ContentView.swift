@@ -78,23 +78,35 @@ struct ContentView: View {
 
     private var preview: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            CountdownFace(
-                title: title,
-                emoji: emoji,
-                target: previewTarget,
-                style: style,
-                now: context.date
-            )
+            previewCard(now: context.date)
+        }
+    }
+
+    private func previewCard(now: Date) -> some View {
+        let face = CountdownFace(
+            title: title,
+            emoji: emoji,
+            target: previewTarget,
+            style: style,
+            now: now
+        )
+
+        return face
             .frame(width: 300, height: 300)
             .background(CountdownBackdrop(style: style))
             .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 32, style: .continuous)
-                    .strokeBorder(style.isLight ? Color.black.opacity(0.06) : Color.white.opacity(0.12), lineWidth: 1)
-            )
+            .overlay(previewBorder)
             .shadow(color: Color.black.opacity(0.45), radius: 22, x: 0, y: 12)
             .frame(maxWidth: .infinity)
-        }
+    }
+
+    private var previewBorder: some View {
+        RoundedRectangle(cornerRadius: 32, style: .continuous)
+            .strokeBorder(borderColor, lineWidth: 1)
+    }
+
+    private var borderColor: Color {
+        style.isLight ? Color.black.opacity(0.06) : Color.white.opacity(0.12)
     }
 
     // MARK: - 设置
@@ -119,32 +131,26 @@ struct ContentView: View {
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.45))
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                LazyVGrid(columns: gridColumns, spacing: 8) {
                     ForEach(CountdownStyle.allCases) { item in
-                        Button {
-                            style = item
-                        } label: {
-                            Text(item.label)
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .fill(style == item ? Color.white.opacity(0.20) : Color.white.opacity(0.05))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .strokeBorder(style == item ? Color.white.opacity(0.35) : Color.clear, lineWidth: 1)
-                                )
-                                .foregroundStyle(style == item ? Color.white : Color.white.opacity(0.55))
-                        }
-                        .buttonStyle(.plain)
+                        StyleChip(
+                            option: item,
+                            isSelected: style == item,
+                            action: { style = item }
+                        )
                     }
                 }
             }
         }
+    }
+
+    private var gridColumns: [GridItem] {
+        [
+            GridItem(.flexible(), spacing: 8),
+            GridItem(.flexible(), spacing: 8),
+            GridItem(.flexible(), spacing: 8),
+            GridItem(.flexible(), spacing: 8)
+        ]
     }
 
     private func field<Content: View>(label: String, @ViewBuilder content: () -> Content) -> some View {
@@ -235,5 +241,41 @@ struct ContentView: View {
 
     private func hideKeyboard() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+
+private struct StyleChip: View {
+    let option: CountdownStyle
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(option.label)
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(background)
+                .overlay(outline)
+                .foregroundStyle(textColor)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var background: some View {
+        RoundedRectangle(cornerRadius: 11, style: .continuous)
+            .fill(isSelected ? Color.white.opacity(0.20) : Color.white.opacity(0.05))
+    }
+
+    private var outline: some View {
+        RoundedRectangle(cornerRadius: 11, style: .continuous)
+            .strokeBorder(isSelected ? Color.white.opacity(0.35) : Color.clear, lineWidth: 1)
+    }
+
+    private var textColor: Color {
+        isSelected ? Color.white : Color.white.opacity(0.55)
     }
 }
